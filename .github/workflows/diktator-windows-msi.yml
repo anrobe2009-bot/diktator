@@ -105,6 +105,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "WiX nicht installierbar" }
           python diktat2/tools/windows_bau.py wxs build/dist/Diktator build/Diktator.wxs --version $env:VERSION
           if ($LASTEXITCODE -ne 0) { throw "WiX-Quelle nicht erzeugt" }
+          Write-Host "=== wix --version ==="
+          wix --version
+          Write-Host "=== wix build --help ==="
+          wix build --help
+          Write-Host "=== Quelle (Kopf) ==="
+          Get-Content build/Diktator.wxs -TotalCount 40
           wix build -arch x64 -o "out/$env:NAME.msi" build/Diktator.wxs
           if ($LASTEXITCODE -ne 0) { throw "wix build fehlgeschlagen" }
 

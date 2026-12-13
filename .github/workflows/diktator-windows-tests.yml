@@ -22,8 +22,12 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
-      DIKTAT2_LOG_DATEI: ${{ runner.temp }}\diktat2.log
     steps:
+      - name: Logdatei setzen
+        shell: pwsh
+        working-directory: .
+        run: |
+          "DIKTAT2_LOG_DATEI=$env:RUNNER_TEMP\diktat2.log" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:

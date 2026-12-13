@@ -21,7 +21,6 @@ permissions:
 env:
   PYTHONUTF8: "1"
   QT_QPA_PLATFORM: offscreen
-  DIKTAT2_LOG_DATEI: ${{ runner.temp }}\diktat2.log
   WIX_VERSION: "4.0.5"
   # Grenzen in Byte: Warnung ab 1,5 GB (1500000000); die MSI-Archive vertragen höchstens 2 GB.
   WARN_GRENZE: "1500000000"
@@ -50,6 +49,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Version nicht lesbar" }
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "NAME=Diktator-Windows-$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "DIKTAT2_LOG_DATEI=$env:RUNNER_TEMP\diktat2.log" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Abhängigkeiten
         run: |

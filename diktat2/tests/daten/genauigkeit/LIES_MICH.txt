@@ -1,0 +1,4 @@
+Testsaetze fuer die Genauigkeitsmessung (test_genauigkeit.py).
+s00.wav bis s11.wav sind synthetische Sprache (Piper-Stimme kerstin-low,
+16 kHz, mono, Spitze 0,5, weisses Rauschen etwa -40 dB). Das ist nur eine
+Naeherung an eine echte Stimme. Der Text je Zeile steht in saetze.txt.

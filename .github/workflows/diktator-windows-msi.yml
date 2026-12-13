@@ -1,0 +1,189 @@
+name: Diktator Windows-Paket und MSI
+
+# Baut Diktator.exe (PyInstaller, onedir) mit Whisper small, daraus MSI (WiX v4) und ZIP,
+# und prüft beides. UNGETESTET mit NVDA. Nur von Hand oder bei einem Release-Tag; bei einem
+# Tag entsteht ein ENTWURF eines Releases, veröffentlicht wird von Hand.
+#
+# Entscheidung MSI-Werkzeug: WiX v4 statt cx_Freeze bdist_msi. WiX erlaubt Installation pro
+# Benutzer ohne Administratorrechte, Startmenü- und Desktopsymbole als Auswahl, saubere
+# Deinstallation und eine Installation ganz ohne Dialoge; cx_Freeze würde außerdem den Wechsel
+# weg von PyInstaller verlangen. Vorbild für Abläufe ist HAUSGEMACHT windows-installer.yml
+# (Gradle/Compose, daher nur die Struktur: Handstart, windows-latest, Artefakt-Upload).
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  QT_QPA_PLATFORM: offscreen
+  DIKTAT2_LOG_DATEI: ${{ runner.temp }}\diktat2.log
+  WIX_VERSION: "4.0.5"
+  # Grenzen in Byte: Warnung ab 1,5 GB (1500000000); die MSI-Archive vertragen höchstens 2 GB.
+  WARN_GRENZE: "1500000000"
+
+jobs:
+  bau:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            diktat2/requirements-windows.txt
+            diktat2/requirements-bau.txt
+
+      - name: Version lesen
+        run: |
+          $version = python -c "import sys; sys.path.insert(0, 'diktat2'); from steuern import VERSION; print(VERSION)"
+          if ($LASTEXITCODE -ne 0 -or -not $version) { throw "Version nicht lesbar" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "NAME=Diktator-Windows-$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Abhängigkeiten
+        run: |
+          python -m pip install -r diktat2/requirements-windows.txt -r diktat2/requirements-bau.txt -r diktat2/requirements-windows-test.txt
+          if ($LASTEXITCODE -ne 0) { throw "pip fehlgeschlagen" }
+
+      - name: Trockenlauf der Bauvorgaben und neue Tests
+        working-directory: diktat2
+        run: |
+          python tools/windows_bau.py trockenlauf
+          if ($LASTEXITCODE -ne 0) { throw "Trockenlauf meldet Mängel" }
+          python -m pytest -q -p no:cacheprovider tests/test_paketpruefung.py tests/test_startschritte.py tests/test_windows_bau.py
+          if ($LASTEXITCODE -ne 0) { throw "Tests rot" }
+
+      - name: Whisper small in fester Revision laden und prüfen
+        run: |
+          python diktat2/tools/windows_bau.py modell-holen build/modelle
+          if ($LASTEXITCODE -ne 0) { throw "Modell nicht ladbar oder Prüfsumme falsch" }
+          Get-Content build/modelle/PRUEFSUMMEN.txt
+
+      - name: Programm packen (PyInstaller)
+        working-directory: diktat2
+        run: |
+          pyinstaller diktator.spec --noconfirm --distpath ../build/dist --workpath ../build/work
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller fehlgeschlagen" }
+
+      - name: Modell ins Paket legen und Paket prüfen
+        run: |
+          Copy-Item -Recurse build/modelle build/dist/Diktator/modelle
+          python diktat2/tools/windows_bau.py dokumente build/dist/Diktator
+          if ($LASTEXITCODE -ne 0) { throw "Dokumente nicht kopiert" }
+          python diktat2/tools/windows_bau.py paket-pruefen build/dist/Diktator
+          if ($LASTEXITCODE -ne 0) { throw "Paketprüfung fehlgeschlagen" }
+
+      - name: Trockenlauf des Programms (entpackt)
+        run: |
+          $ausgabe = Join-Path $env:RUNNER_TEMP "trockenlauf-paket.txt"
+          $p = Start-Process -FilePath build/dist/Diktator/Diktator.exe -ArgumentList "--trockenlauf","--ausgabe",$ausgabe -Wait -PassThru
+          Get-Content $ausgabe
+          if ($p.ExitCode -ne 0) { throw "Diktator.exe --trockenlauf: Exit $($p.ExitCode)" }
+          $v = Join-Path $env:RUNNER_TEMP "version.txt"
+          $p = Start-Process -FilePath build/dist/Diktator/Diktator.exe -ArgumentList "--version","--ausgabe",$v -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Select-String -Path $v -Pattern $env:VERSION -Quiet)) { throw "--version nennt $env:VERSION nicht" }
+
+      - name: ZIP als Rückfall
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path build/dist/Diktator -DestinationPath "out/$env:NAME.zip" -CompressionLevel Optimal
+
+      - name: WiX installieren und MSI bauen
+        run: |
+          dotnet tool install --global wix --version $env:WIX_VERSION
+          if ($LASTEXITCODE -ne 0) { throw "WiX nicht installierbar" }
+          python diktat2/tools/windows_bau.py wxs build/dist/Diktator build/Diktator.wxs --version $env:VERSION
+          if ($LASTEXITCODE -ne 0) { throw "WiX-Quelle nicht erzeugt" }
+          wix build -arch x64 -sice ICE38 -sice ICE64 -sice ICE91 -o "out/$env:NAME.msi" build/Diktator.wxs
+          if ($LASTEXITCODE -ne 0) { throw "wix build fehlgeschlagen" }
+
+      - name: Größen prüfen und Prüfsummen schreiben
+        run: |
+          foreach ($datei in Get-ChildItem out/*) {
+            $gb = [math]::Round($datei.Length / 1GB, 2)
+            Write-Host "$($datei.Name): $gb GB"
+            if ($datei.Length -ge [int64]$env:WARN_GRENZE) { Write-Host "::warning::$($datei.Name) ist mit $gb GB größer als 1,5 GB." }
+          }
+          $msi = Get-Item "out/$env:NAME.msi"
+          if ($msi.Length -ge 2000000000) { throw "MSI größer als 2 GB" }
+          foreach ($datei in Get-ChildItem out/* -Include *.msi,*.zip) {
+            $summe = (Get-FileHash $datei.FullName -Algorithm SHA256).Hash.ToLower()
+            "$summe  $($datei.Name)" | Out-File -FilePath "$($datei.FullName).sha256" -Encoding ascii
+          }
+          Get-Content out/*.sha256
+
+      - name: MSI stumm installieren, prüfen, deinstallieren
+        run: |
+          $msi = (Resolve-Path "out/$env:NAME.msi").Path
+          $p = Start-Process msiexec.exe -ArgumentList "/i","`"$msi`"","/qn","/l*v","`"$env:RUNNER_TEMP\msi-install.log`"" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\msi-install.log" -Tail 60; throw "Installation: Exit $($p.ExitCode)" }
+          $ziel = Join-Path $env:LOCALAPPDATA "Programs\Diktator"
+          foreach ($pfad in "Diktator.exe","modelle\PRUEFSUMMEN.txt","modelle\faster-whisper-small\model.bin","LICENSE","DRITTLIZENZEN.md") {
+            if (-not (Test-Path (Join-Path $ziel $pfad))) { throw "Nach der Installation fehlt $pfad" }
+          }
+          $menue = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"
+          foreach ($name in "Diktator.lnk","Diktator aus.lnk") {
+            if (-not (Test-Path (Join-Path $menue $name))) { throw "Startmenü-Eintrag fehlt: $name" }
+          }
+          $autostart = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue
+          if ($autostart -and $autostart.PSObject.Properties.Name -contains "Diktator") { throw "Autostart darf nicht standardmäßig an sein" }
+          $ausgabe = Join-Path $env:RUNNER_TEMP "trockenlauf-installiert.txt"
+          $t = Start-Process -FilePath (Join-Path $ziel "Diktator.exe") -ArgumentList "--trockenlauf","--ausgabe",$ausgabe -Wait -PassThru
+          Get-Content $ausgabe
+          if ($t.ExitCode -ne 0) { throw "Trockenlauf nach der Installation: Exit $($t.ExitCode)" }
+          $p = Start-Process msiexec.exe -ArgumentList "/x","`"$msi`"","/qn" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Deinstallation: Exit $($p.ExitCode)" }
+          if (Test-Path (Join-Path $ziel "Diktator.exe")) { throw "Nach der Deinstallation liegt Diktator.exe noch da" }
+          if (Test-Path (Join-Path $menue "Diktator.lnk")) { throw "Startmenü-Eintrag nach der Deinstallation noch da" }
+
+      - name: ZIP entpacken und prüfen
+        run: |
+          $ordner = Join-Path $env:RUNNER_TEMP "zip-test"
+          Expand-Archive -Path "out/$env:NAME.zip" -DestinationPath $ordner
+          $ausgabe = Join-Path $env:RUNNER_TEMP "trockenlauf-zip.txt"
+          $p = Start-Process -FilePath (Join-Path $ordner "Diktator\Diktator.exe") -ArgumentList "--trockenlauf","--ausgabe",$ausgabe -Wait -PassThru
+          Get-Content $ausgabe
+          if ($p.ExitCode -ne 0) { throw "Trockenlauf aus dem ZIP: Exit $($p.ExitCode)" }
+          python diktat2/tools/windows_bau.py paket-pruefen (Join-Path $ordner "Diktator")
+          if ($LASTEXITCODE -ne 0) { throw "Paketprüfung des ZIP fehlgeschlagen" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            out/*.msi
+            out/*.zip
+            out/*.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  entwurf:
+    # Nur bei einem Tag: legt einen ENTWURF an, der von Hand veröffentlicht wird.
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: bau
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dateien
+          merge-multiple: true
+      - name: Entwurf anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dateien/*
+          --repo "$GITHUB_REPOSITORY" --draft --title "Diktator $GITHUB_REF_NAME (ungetestet unter Windows)"
+          --notes "Für NVDA und reine Tastaturbedienung gebaut, Test mit NVDA steht noch aus, Rückmeldungen willkommen."

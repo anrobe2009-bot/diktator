@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+.test-temp/
+*.log
+*.dpapi
+.env
+.env.*
+*.pem
+*.key

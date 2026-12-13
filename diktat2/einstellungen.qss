@@ -1,0 +1,72 @@
+/* Einstellungsfenster. Maße in em (folgen der Schrift), keine festen Pixel.
+   Der Fokusrahmen ist gelb und dick (Motorzeile: weiß); Farben stehen auch in einstellungsmenue.py
+   und werden vom Test auf Kontrast geprüft. */
+/* Grundschrift: SCHRIFT_PT ersetzt der Code (Systemschrift mal 1,8, im großen Fenster bis 1,5-fach mehr). */
+QWidget {
+    font-size: SCHRIFT_PT pt;
+}
+QPushButton, QComboBox, QLineEdit, QPlainTextEdit, QTextEdit {
+    border: 0.12em solid #8fa3b8;
+    border-radius: 0.3em;
+    padding: 0.2em 0.4em;
+}
+QPushButton {
+    background-color: palette(button);
+    color: palette(button-text);
+    padding: 0.35em 1em;
+}
+QComboBox, QLineEdit, QPlainTextEdit, QTextEdit {
+    background-color: palette(base);
+    color: palette(text);
+}
+QPushButton:focus, QComboBox:focus, QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus {
+    border: 0.2em solid #ffd479;
+}
+QPushButton:disabled, QComboBox:disabled {
+    border: 0.12em dashed #b5c3d3;
+}
+QCheckBox {
+    padding: 0.2em;
+    border: 0.12em solid transparent;
+}
+QCheckBox::indicator {
+    width: 1.1em;
+    height: 1.1em;
+    border: 0.12em solid #ffffff;
+    border-radius: 0.2em;
+    background: #0c141e;
+}
+QCheckBox::indicator:checked {
+    background: #26394e;
+    image: url(HAKEN_BILD);
+}
+QCheckBox:focus {
+    border: 0.2em solid #ffd479;
+    border-radius: 0.3em;
+}
+QTabBar::tab:selected:focus {
+    border: 0.25em solid #ffd479;
+}
+QTabBar::tab {
+    padding: 0.3em 0.9em;
+    border: 0.25em solid #8fa3b8;
+    background: #26394e;
+    color: #ffffff;
+}
+QTabBar::tab:selected {
+    background: #a8ddff;
+    color: #0c141e;
+    font-weight: bold;
+}
+
+/* Motorzeile ganz oben: ruhig, einzeilig. Art steht im Text (Wort und Symbol), die Farbe ist Zugabe. */
+QLineEdit#motoranzeige { font-weight: bold; }
+QLineEdit[motorart="ki"] { background-color: #0c141e; color: #ffd479; border: 0.12em solid #ffd479; }
+QLineEdit[motorart="lokal"] { background-color: #0c141e; color: #a8ddff; border: 0.12em solid #a8ddff; }
+QLineEdit[motorart="rueckfall"] { background-color: #0c141e; color: #ffb3b3; border: 0.12em solid #ffb3b3; }
+QLineEdit[motorart="leer"] { background-color: #0c141e; color: #ccd7e4; border: 0.12em solid #ccd7e4; }
+QLineEdit[motorart]:focus { border: 0.3em solid #ffffff; }
+
+/* Seitenköpfe und Hinweistexte */
+QLabel#seitenkopf { font-size: 1.5em; font-weight: bold; }
+QLabel#seitentext { color: #ccd7e4; }

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Diktator Einstellungen
+Comment=Einstellungen für Diktator öffnen
+Exec=sh -c "d=\\${DIKTATOR_HOME:-}; if [ -z \\"\\$d\\" ]; then d=\\$(dirname \\"\\$(readlink -f \\"\\$1\\")\\")/../..; fi; [ -f \\"\\$d/diktat2/__main__.py\\" ] || { spd-say \\"Diktator nicht gefunden\\"; exit 1; }; cd \\"\\$d\\" || exit 1; p=python3; [ -x .venv/bin/python3 ] && p=.venv/bin/python3; exec \\"\\$p\\" -m diktat2 einstellungen" sh %k
+Icon=preferences-system
+Terminal=false
+Categories=Utility;

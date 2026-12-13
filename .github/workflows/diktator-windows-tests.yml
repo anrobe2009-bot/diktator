@@ -1,0 +1,42 @@
+name: Diktator Windows-Tests
+
+# Prüft die Windows-Fassung (UNGETESTET mit NVDA). Dieser Ablauf wird nur angelegt, nicht
+# automatisch ausgelöst: nur von Hand oder bei Änderungen am Diktator-Ordner.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "diktat2/**"
+      - ".github/workflows/diktator-windows-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: diktat2
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONUTF8: "1"
+      DIKTAT2_LOG_DATEI: ${{ runner.temp }}\diktat2.log
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: diktat2/requirements-windows-test.txt
+      - name: Abhängigkeiten
+        run: python -m pip install -r requirements-windows-test.txt
+      - name: Windows-Tests mit Attrappen und echten Windows-Aufrufen
+        run: >
+          python -m pytest -v -p no:cacheprovider
+          tests/test_plattform.py tests/test_windows_geraete.py
+          tests/test_einprozess.py tests/echt_windows.py
+      - name: Bestehende Tests (Linux-Teile werden unter Windows erwartungsgemäß nicht alle laufen)
+        continue-on-error: true
+        run: python -m pytest -q -p no:cacheprovider tests --ignore=tests/echt_windows.py

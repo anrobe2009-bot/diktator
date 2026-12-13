@@ -1,0 +1,13 @@
+Diktator
+NVDA
+JAWS
+Orca
+Whisper
+OpenRouter
+OpenAI
+Windows
+Linux
+PipeWire
+Strg
+Umschalt
+Screenreader

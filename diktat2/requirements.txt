@@ -1,0 +1,7 @@
+# Linux (Entwicklung und Betrieb). Feste Versionen der direkten Abhängigkeiten.
+# Mitgezogene Abhängigkeiten (ctranslate2, onnxruntime, av, tokenizers, huggingface_hub)
+# sind nicht festgelegt; für ein Paket mit pip-compile sperren (Teil 2).
+faster-whisper==1.2.1
+numpy==2.5.0
+PySide6==6.11.1
+python-xlib==0.33

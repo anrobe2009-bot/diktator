@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Diktator aus
+Comment=Diktator beenden, alle Prozesse der Kette
+Exec=sh -c "d=\\${DIKTATOR_HOME:-}; if [ -z \\"\\$d\\" ]; then d=\\$(dirname \\"\\$(readlink -f \\"\\$1\\")\\")/../..; [ -x \\"\\$d/tools/diktator_stop.sh\\" ] || d=\\$HOME/projekte/diktator; fi; [ -x \\"\\$d/tools/diktator_stop.sh\\" ] || { spd-say \\"Diktator aus nicht gefunden\\"; exit 1; }; exec \\"\\$d/tools/diktator_stop.sh\\"" sh %k
+Icon=process-stop
+Terminal=false
+Categories=Utility;

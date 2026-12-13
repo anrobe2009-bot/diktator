@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Diktator
+Comment=Sprache zu Text
+Exec="/PFAD/ZUM/PROJEKT/tools/diktator_start.sh" --falls-aus
+Icon=/PFAD/ZUR/SVG
+Terminal=false
+Categories=Utility;

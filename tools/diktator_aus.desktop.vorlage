@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Diktator aus
+Comment=Diktator beenden
+Exec="/PFAD/ZUM/PROJEKT/tools/diktator_stop.sh"
+Icon=/PFAD/ZUR/SVG
+Terminal=false
+Categories=Utility;

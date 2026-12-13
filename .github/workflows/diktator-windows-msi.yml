@@ -105,7 +105,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "WiX nicht installierbar" }
           python diktat2/tools/windows_bau.py wxs build/dist/Diktator build/Diktator.wxs --version $env:VERSION
           if ($LASTEXITCODE -ne 0) { throw "WiX-Quelle nicht erzeugt" }
-          wix build -arch x64 -sice ICE38 -sice ICE64 -sice ICE91 -o "out/$env:NAME.msi" build/Diktator.wxs
+          wix build -arch x64 -sval -o "out/$env:NAME.msi" build/Diktator.wxs
           if ($LASTEXITCODE -ne 0) { throw "wix build fehlgeschlagen" }
 
       - name: Größen prüfen und Prüfsummen schreiben

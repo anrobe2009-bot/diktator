@@ -40,8 +40,9 @@ DATEN = (("woerter.txt", "."), ("einstellungen.qss", "."), ("haken.svg", "."),
 # Dokumente (Lizenz, Drittlizenzen) liegen im Projekt unter oeffentlich/, im öffentlichen Repo an der Wurzel.
 DOKUMENTE = ("LICENSE", "DRITTLIZENZEN.md", "README.md", "CHANGELOG.md")
 # Pakete, deren Daten und Bibliotheken PyInstaller nicht von selbst findet.
-SAMMELN = ("faster_whisper", "ctranslate2", "onnxruntime", "av", "tokenizers",
-           "_sounddevice_data")
+# numpy und sounddevice werden nur über importlib geladen; PyInstaller sieht sie sonst nicht.
+SAMMELN = ("numpy", "sounddevice", "faster_whisper", "ctranslate2", "onnxruntime", "av",
+           "tokenizers", "_sounddevice_data")
 AUSSCHLUSS = ("tkinter", "matplotlib", "scipy", "pandas", "PyQt5", "PyQt6", "pytest")
 ABHAENGIGKEITEN = ("faster-whisper", "numpy", "PySide6-Essentials", "sounddevice")
 WARN_GRENZE = 1_500_000_000          # Warnung ab 1,5 GB

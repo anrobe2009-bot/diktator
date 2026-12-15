@@ -16,6 +16,7 @@ import base64
 import logging
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -162,3 +163,37 @@ def sprechen(text):
     if _ansager is None:
         _ansager = Ansager()
     return _ansager.sprechen(text)
+
+
+LINUX_SPRECHER = (("spd-say", ("--", )), ("espeak-ng", ("-v", "de", "--")),
+                  ("espeak", ("-v", "de", "--")))
+LINUX_SIGNALTON = Path("/usr/share/sounds/freedesktop/stereo/complete.oga")
+
+
+def linux_sprechen(text, suche=shutil.which, popen=subprocess.Popen):
+    """Ansage im gepackten Linux-Paket: Sprachausgabe des Systems (Orca nutzt dieselbe).
+
+    Reihenfolge: spd-say (Speech Dispatcher), espeak-ng, espeak, zuletzt ein kurzer Signalton.
+    Gibt den Namen des Wegs zurück oder "keine". Der Text geht nur als Argument nach `--`.
+    """
+    text = str(text)[:MAX_TEXT]
+    if not text.strip():
+        return "keine"
+    kandidaten = [(name, [name, *vorspann, text]) for name, vorspann in LINUX_SPRECHER]
+    for spieler in ("pw-play", "paplay"):
+        kandidaten.append((spieler, [spieler, str(LINUX_SIGNALTON)]))
+    for name, befehl in kandidaten:
+        if not suche(name):
+            continue
+        if name in ("pw-play", "paplay") and not LINUX_SIGNALTON.is_file():
+            continue
+        try:
+            popen(befehl, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+        except OSError:
+            logger.warning("Ansage über %s nicht startbar.", name)
+            continue
+        logger.info("Ansage über %s (%d Zeichen)", name, len(text))
+        return name
+    logger.warning("Keine Ansage möglich: weder Sprachausgabe noch Signalton gefunden.")
+    return "keine"

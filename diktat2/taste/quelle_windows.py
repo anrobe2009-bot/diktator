@@ -18,6 +18,8 @@ import queue
 import threading
 import time
 
+from kern import tastenbelegung
+
 from .quelle import Abgleich, AbgleichQuelle, Herzschlag, QuelleFehler
 from .zustand import ANDERE, STRG, UMSCHALT
 
@@ -30,22 +32,25 @@ VK_UMSCHALT = frozenset({0x10, 0xA0, 0xA1})
 WARTESCHLANGE = 256
 
 
-def art_von(vk):
-    if vk in VK_STRG:
-        return STRG
-    if vk in VK_UMSCHALT:
-        return UMSCHALT
-    return ANDERE
+def art_von(vk, belegung=None):
+    """Art einer Taste: Teil der Kombination (Voreinstellung Strg und Umschalt) oder fremd."""
+    if belegung is None:
+        if vk in VK_STRG:
+            return STRG
+        if vk in VK_UMSCHALT:
+            return UMSCHALT
+        return ANDERE
+    return belegung.art_von(tastenbelegung.name_von_vk(vk))
 
 
-def ereignis_aus_hook(nachricht, flags, vk):
+def ereignis_aus_hook(nachricht, flags, vk, belegung=None):
     """(art, gedrueckt, kennung) oder None für eingeschleuste und fremde Nachrichten."""
     if flags & LLKHF_INJECTED:
         return None
     if nachricht in (WM_KEYDOWN, WM_SYSKEYDOWN):
-        return art_von(vk), True, vk
+        return art_von(vk, belegung), True, vk
     if nachricht in (WM_KEYUP, WM_SYSKEYUP):
-        return art_von(vk), False, vk
+        return art_von(vk, belegung), False, vk
     return None
 
 
@@ -123,7 +128,7 @@ class LLHaken:
         self._faden.start()
         if not self._bereit.wait(5.0) or self._fehler is not None:
             raise QuelleFehler("Der Tastaturhaken von Windows ließ sich nicht setzen. "
-                               "Strg plus Umschalt funktioniert nicht.")
+                               "Die Diktiertaste funktioniert nicht.")
 
     def lebt(self):
         return self._faden is not None and self._faden.is_alive()
@@ -142,7 +147,8 @@ class LLHaken:
 class WindowsQuelle:
     """Quelle für Tastenereignisse unter Windows; gleiche Schnittstelle wie XInputQuelle."""
 
-    def __init__(self, haken=None, uhr=time.monotonic):
+    def __init__(self, haken=None, uhr=time.monotonic, belegung=None):
+        self._belegung = belegung or tastenbelegung.standard()
         self._haken = haken or LLHaken()
         self._uhr = uhr
         self._warteschlange = queue.Queue(maxsize=WARTESCHLANGE)
@@ -151,7 +157,7 @@ class WindowsQuelle:
         self._haken.starten(self._rueckruf)
 
     def _rueckruf(self, nachricht, flags, vk):
-        eintrag = ereignis_aus_hook(nachricht, flags, vk)
+        eintrag = ereignis_aus_hook(nachricht, flags, vk, self._belegung)
         if eintrag is None:
             return
         try:

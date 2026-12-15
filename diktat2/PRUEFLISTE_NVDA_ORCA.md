@@ -1,21 +1,20 @@
 # Prüfliste Einstellungsfenster mit NVDA (Windows) und Orca (Linux)
 
-Version 0.6.1. Bitte nur mit der Tastatur bedienen. Öffnen: Starter „Diktator Einstellungen“
+Version 0.6.3. Bitte nur mit der Tastatur bedienen. Öffnen: Starter „Diktator Einstellungen“
 oder `python3 -m diktat2 einstellungen`. Zu jedem Schritt steht, was der Screenreader sagen soll.
 „Sinngemäß“ heißt: Wortlaut darf abweichen, die Information muss da sein.
 
 Gesamtschau: Zuerst Teil 1 bis 8 nacheinander, dann den Ergebnisbogen am Ende ausfüllen.
 
 ## 1. Öffnen und Einstieg
-1. Fenster öffnen. Erwartet: Fenstername „Diktator – Einstellungen, Version 0.6.1“, dann
+1. Fenster öffnen. Erwartet: Fenstername „Diktator – Einstellungen, Version 0.6.3“, dann
    „Einstellungskategorien, Reiter Motor“ (Fokus auf der Reiterleiste).
 2. Beim allerersten Öffnen auf diesem Rechner: Die Hilfe wird einmal gesprochen
    („Mit Tab geht es durch die Elemente …“). Beim zweiten Öffnen nicht mehr.
 3. F1 drücken. Erwartet: Die Hilfe wird vorgelesen, der Fokus liegt im Feld „Status“.
 
 ## 2. Reiterleiste
-1. Pfeil rechts und links. Erwartet: „Motor“, „Schlüssel“, „Füllwörter“, „Töne“, „Über“,
-   jeweils mit Position (zum Beispiel „1 von 5“).
+1. Pfeil rechts und links. Erwartet sind „Motor“, „Schlüssel“, „Füllwörter“, „Töne“, unter Windows zusätzlich „System“, dann „Taste“ und „Über“. Die Position wird angesagt (Linux „1 von 6“, Windows „1 von 7“).
 2. Strg+Tab wechselt ebenfalls den Reiter.
 3. Mit der Maus: Ein Klick auf einen Reiter wechselt ihn, das Fenster lässt sich über den
    Vollbild-Knopf oben rechts vergrößern. Schrift und Abstände wachsen mit.
@@ -31,6 +30,8 @@ Von der Reiterleiste aus Tab drücken. Zuerst kommt immer „Aktueller Motor“ 
 | Schlüssel | Schlüssel eintragen → Schlüssel prüfen und ablegen → Funktion testen → (Ersetzen bestätigen, nur nach passender Meldung) → Schlüssel löschen |
 | Füllwörter | Füllwörter entfernen → Zusätzliche Füllwörter |
 | Töne | Tonlautstärke → Tonausgabe |
+| System (nur Windows) | Autostart → Mikrofon |
+| Taste | Diktiertaste → Taste jetzt aufnehmen |
 | Über | Über den Diktator (Text, Pfeiltasten) → Über vorlesen → Version ansagen |
 
 Erwartet bei jedem Element: Name, Art (Schaltfläche, Auswahlfeld, Kontrollkästchen …) und die
@@ -63,7 +64,7 @@ Escape hält das Vorlesen an. Es gibt keinen Reiter „Stil“ mehr.
 
 ## 8. Alt-Kürzel und Sehen
 1. Alt+Buchstabe springt zum Feld oder löst den Knopf aus. Jeder Buchstabe gilt nur einmal.
-   Unterstrichen sichtbar: Reiter M, S, F, T, Ü; Motor-Reiter: P (Spracherkennung), L, O, B
+   Unterstrichen sichtbar: Reiter M, S, F, T, unter Windows zusätzlich Y, dann X, Ü; Motor-Reiter: P (Spracherkennung), L, O, B
    (Diktat ansagen), A (Motor ansagen), U (starten); Schlüssel-Reiter: E (eintragen), D (prüfen),
    N (testen), R (ersetzen), Ö (löschen); Füllwörter: W, Z; Töne: Ä (Tonlautstärke), G; Über:
    V, I; unten: C (Speichern), K (Diktator beenden), H (Schließen).
@@ -145,3 +146,11 @@ Nur mit der Tastatur, mit NVDA. Jeder Punkt ist unbestätigt, bis ihn jemand abg
 7. Deinstallieren (Einstellungen, Apps). Erwartet: Programmordner und Startmenü-Einträge weg;
    Schlüssel und Einstellungen unter `%APPDATA%\Diktator` bleiben.
 8. Prüfen, ob NVDA beim Start durch das Laden des Modells (rund 5 s) bedienbar bleibt.
+
+## Diktiertaste (Reiter „Taste“, UNGEPRÜFT mit echtem Screenreader)
+1. Reiter „Taste (x)“ mit Alt+X öffnen. Erwartet: Das Screenreader-Fenster nennt „Taste“, dann „Diktiertaste“, Auswahlliste, aktueller Wert „Strg+Umschalt (Voreinstellung)“.
+2. Mit den Pfeiltasten durch die Liste. Erwartet: jeder Eintrag wird vorgelesen.
+3. Mit Tab zu „Taste jetzt aufnehmen“ (Alt+J), Leertaste oder Eingabe. Erwartet: Ansage „Aufnahme läuft …“; Strg+Alt+D drücken; Fokus liegt danach im Feld „Status“ mit „Taste aufgenommen: Strg+Alt+D …“.
+4. Aufnahme mit Esc abbrechen, mit Tab verlassen, mit Einfügen, Feststelltaste, Tab, einem einzelnen Buchstaben versuchen. Erwartet: eine verständliche Meldung, keine Falle.
+5. Rechte Strg-Taste allein aufnehmen. Erwartet: „Rechte Strg-Taste“; sonst Hinweis, aus der Liste zu wählen (Windows und Linux ungeprüft).
+6. Speichern, Diktator neu starten. Erwartet: die gewählte Taste startet das Diktat, die Bereit-Ansage nennt sie.

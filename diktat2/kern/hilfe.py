@@ -13,6 +13,7 @@ HILFE_TEXT = (
     "Mit Strg plus Tab wechseln Sie den Reiter. Alt plus der unterstrichene Buchstabe "
     "springt zu einem Element. Mit Escape schließen Sie das Fenster, bei ungespeicherten "
     "Änderungen kommt eine Rückfrage. F1 wiederholt diese Hilfe. "
+    "Die Taste zum Diktieren stellen Sie im Reiter Diktiertaste ein. "
     "Meldungen stehen im Feld Status, das Sie mit Tab erreichen."
 )
 

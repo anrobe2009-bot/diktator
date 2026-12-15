@@ -12,8 +12,9 @@ import select
 import struct
 import time
 
-from .zustand import (ANDERE, STRG, UMSCHALT, aktuelle_maschine, aktueller_zustand,
-                      haengen_pruefen)
+from kern import tastenbelegung
+
+from .zustand import ANDERE, aktuelle_maschine, aktueller_zustand, haengen_pruefen
 
 logger = logging.getLogger("diktat2.taste.quelle")
 
@@ -167,7 +168,7 @@ class Abgleich:
                                type(fehler).__name__)
 
     def vor_start(self):
-        """Vor dem Verarbeiten einer Strg- oder Umschalt-Taste: erst die Wirklichkeit prüfen."""
+        """Vor dem Verarbeiten einer Taste der Kombination: erst die Wirklichkeit prüfen."""
         if self._fremde() > 0:
             self._abgleichen()
 
@@ -189,7 +190,7 @@ class Abgleich:
 class AbgleichQuelle:
     """Umhüllt eine Quelle (`lesen(frist)`) und gleicht dabei fremde Tasten ab.
 
-    Vor einer gedrückten Strg- oder Umschalt-Taste wird die Wirklichkeit geprüft, und
+    Vor einer gedrückten Taste der Kombination wird die Wirklichkeit geprüft, und
     solange fremde Tasten gezählt werden, wacht die Quelle höchstens alle
     `Abgleich.TAKT` Sekunden auf. Die Haltezeit der Taste bleibt unberührt.
     """
@@ -205,7 +206,7 @@ class AbgleichQuelle:
             self._abgleich.takt()
             return None
         art, gedrueckt, _kennung = eintrag
-        if gedrueckt and art in (STRG, UMSCHALT):
+        if gedrueckt and art != ANDERE:
             self._abgleich.vor_start()
         return eintrag
 
@@ -213,7 +214,8 @@ class AbgleichQuelle:
 class XInputQuelle:
     """Liest rohe Tastenereignisse vom X-Server (XI_RawKeyPress/-Release), nur lesend."""
 
-    def __init__(self):
+    def __init__(self, belegung=None):
+        self._belegung = belegung or tastenbelegung.standard()
         if not os.environ.get("DISPLAY"):
             raise QuelleFehler("Kein Bildschirm gefunden (DISPLAY fehlt).")
         try:
@@ -252,12 +254,7 @@ class XInputQuelle:
         art = self._arten.get(tastencode)
         if art is None:
             symbol = self._anzeige.keycode_to_keysym(tastencode, 0)
-            if symbol in (self._xk.XK_Control_L, self._xk.XK_Control_R):
-                art = STRG
-            elif symbol in (self._xk.XK_Shift_L, self._xk.XK_Shift_R):
-                art = UMSCHALT
-            else:
-                art = ANDERE
+            art = self._belegung.art_von(tastenbelegung.name_von_keysym(symbol))
             self._arten[tastencode] = art
         return art
 

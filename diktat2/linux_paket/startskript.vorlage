@@ -1,0 +1,14 @@
+#!/bin/sh
+# Diktator: Startskript (@BEFEHL@). Erzeugt von tools/linux_bau.py, nicht von Hand ändern.
+ziel="@ZIEL@"
+if [ ! -x "$ziel/Diktator" ]; then
+    echo "Diktator ist nicht vollständig installiert: $ziel/Diktator fehlt." >&2
+    if command -v spd-say >/dev/null 2>&1; then
+        spd-say -- "Diktator ist nicht vollständig installiert. Bitte neu installieren."
+    fi
+    exit 1
+fi
+case "${1:-}" in
+    --version | --trockenlauf) exec "$ziel/Diktator" "$@" ;;
+esac
+exec "$ziel/Diktator" @BEFEHL@ "$@"

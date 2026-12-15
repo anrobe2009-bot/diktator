@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Diktator Einstellungen
+Comment=Einstellungen für Diktator öffnen
+Exec=diktator-einstellungen
+Icon=diktator
+Terminal=false
+Categories=Settings;Accessibility;
+StartupNotify=false

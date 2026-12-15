@@ -4,7 +4,7 @@ import logging
 import os
 from pathlib import Path
 
-from . import ist_windows
+from . import ist_gepackt, ist_windows
 
 logger = logging.getLogger("diktat2.plattform.pfade")
 ANWENDUNG = "Diktator"
@@ -43,8 +43,9 @@ def laufzeit_ordner():
 
 
 def einstellungen_datei(projekt_datei):
-    """Unter Linux die Datei im Projekt, unter Windows eine beschreibbare im Profil."""
-    if ist_windows():
+    """Im Quelltext die Datei im Projekt; Windows und das gepackte Linux-Paket (nur lesbarer
+    Programmordner) nutzen eine beschreibbare Datei im Konfigordner des Nutzers."""
+    if ist_windows() or ist_gepackt():
         return konfig_ordner() / "einstellungen.json"
     return projekt_datei
 

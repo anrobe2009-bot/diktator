@@ -8,6 +8,7 @@ tests/echt_genauigkeit.py (nur mit DIKTAT2_ECHT=1, die Weiche zählt Übersprung
 from tests import stille  # noqa: F401
 
 import logging
+import tempfile
 import unittest
 import wave
 from pathlib import Path
@@ -81,8 +82,13 @@ class EinstellungTest(unittest.TestCase):
     def test_tiny_bleibt_waehlbar(self):
         self.assertEqual(erkennen.modell_pruefen("tiny"), "tiny")
 
-    def test_einstellungsdatei_im_projekt_nennt_den_standard(self):
-        self.assertEqual(erkennen.einstellungen_laden(), erkennen.MODELLNAME)
+    def test_einstellungsdatei_nutzt_standard_oder_explizite_modellwahl(self):
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = Path(ordner) / "einstellungen.json"
+            pfad.write_text("{}", encoding="utf-8")
+            self.assertEqual(erkennen.einstellungen_laden(pfad), erkennen.MODELLNAME)
+            pfad.write_text('{"modell": "small"}', encoding="utf-8")
+            self.assertEqual(erkennen.einstellungen_laden(pfad), "small")
 
 
 if __name__ == "__main__":

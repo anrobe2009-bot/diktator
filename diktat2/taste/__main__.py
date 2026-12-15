@@ -10,10 +10,11 @@ logger = logging.getLogger("diktat2.taste.einstieg")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 try:
+    from kern import tastenbelegung
     from taste.lauf import haupt
 except ImportError:
     logger.exception("Tastenprozess nicht ladbar")
     print("Fehler: Der Tastenprozess lässt sich nicht laden.", file=sys.stderr)
     sys.exit(1)
 
-sys.exit(haupt())
+sys.exit(haupt(belegung=tastenbelegung.aus_einstellungen()))

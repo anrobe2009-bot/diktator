@@ -9,6 +9,7 @@ import logging
 import sys
 import time
 
+from kern import tastenbelegung
 from kern.protokoll import protokoll_einrichten
 
 from .quelle import QuelleEnde, QuelleFehler, XInputQuelle
@@ -45,8 +46,16 @@ def _ausgeben(zeile):
     print(zeile, flush=True)
 
 
-def haupt(quelle_fabrik=XInputQuelle, uhr=time.monotonic, ausgabe=_ausgeben):
-    """Einstieg; gibt den Rückgabewert des Prozesses zurück."""
+def haupt(quelle_fabrik=None, uhr=time.monotonic, ausgabe=_ausgeben, belegung=None):
+    """Einstieg; gibt den Rückgabewert des Prozesses zurück.
+
+    `belegung` ist die Diktiertaste (Voreinstellung Strg+Umschalt); der Einstieg des
+    Prozesses reicht die gespeicherte Belegung herein, Tests bleiben bei der Voreinstellung.
+    """
+    belegung = belegung or tastenbelegung.standard()
+    if quelle_fabrik is None:
+        def quelle_fabrik():
+            return XInputQuelle(belegung)
     try:
         try:
             protokoll_einrichten()
@@ -60,7 +69,7 @@ def haupt(quelle_fabrik=XInputQuelle, uhr=time.monotonic, ausgabe=_ausgeben):
             print(f"Fehler: {fehler}", file=sys.stderr)
             return KEIN_BILDSCHIRM
         try:
-            laufen(quelle, Tastenmaschine(uhr), uhr, ausgabe)
+            laufen(quelle, Tastenmaschine(uhr, kombination=belegung.kombination), uhr, ausgabe)
         except QuelleFehler as fehler:
             logger.error("Quelle ausgefallen: %s", fehler)
             print(f"Fehler: {fehler}", file=sys.stderr)

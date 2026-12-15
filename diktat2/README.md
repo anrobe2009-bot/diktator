@@ -107,7 +107,7 @@ Variable wird er nicht gestartet.
 Aus dem Ordner über `diktat2`: `python -m diktat2.taste`. Der Prozess liest nur
 rohe Tastenereignisse über XInput2 (python-xlib, keine Tastengriffe, nichts
 wird gesendet) und schreibt je Ereignis eine Zeile auf die Standardausgabe:
-`START` (Strg+Umschalt ab 0,25 s gehalten), `STOPP` (losgelassen oder dritte
+`START` (Diktiertaste ab 0,25 s gehalten, Voreinstellung Strg+Umschalt), `STOPP` (losgelassen oder dritte
 Taste dazu), `UMSCHALTEN` (zweimal kurz hintereinander, Fenster 0,4 s).
 Ohne `DISPLAY` oder bei Verbindungsverlust kommt eine kurze Meldung auf die
 Fehlerausgabe und der Rückgabewert ist ungleich 0 (3 kein Bildschirm, 1 sonst).
@@ -213,11 +213,22 @@ Netzwerk, Ton oder Desktop. Bei auf das Projekt beschränkten Läufen
 `DIKTAT2_TEST_LOG_DATEI` und `DIKTAT2_LOG_DATEI` auf Dateien im Projekt setzen.
 Eine echte Erkennung mit small oder medium bleibt gesondert zu prüfen.
 
+### Diktiertaste einstellen
+
+Einstellungsfenster, Reiter „Taste (x)“ (Alt+X): Auswahlliste mit Strg+Umschalt (Voreinstellung), Strg+Umschalt+D,
+Strg+Alt+D, F9, F8 und rechte Strg-Taste (halten oder zweimal tippen); dazu „Taste jetzt aufnehmen“
+(Esc bricht ab). Gespeichert wird `"diktiertaste"` in `einstellungen.json` (Beispiel
+`"strg+alt+d"`); fehlt der Schlüssel oder ist er ungültig, gilt Strg+Umschalt. Abgelehnt werden
+Einfügen, Feststelltaste, Num-Block, Tab, Eingabe, Esc, einzelne Buchstaben, Ziffern und
+Satzzeichen, die Windows-Taste und die Leertaste allein. Die Taste gilt nach einem Neustart des
+Diktators und wird nicht abgefangen, sie geht auch an das aktive Programm. Prüfung und Namen:
+`kern/tastenbelegung.py`.
+
 ## Steuerprozess (Etappe 2d)
 
 Aufruf aus dem Projektordner: `tools/diktator_start.sh`; einzeln:
 `python3 -m diktat2.steuern`.
-Strg+Umschalt halten startet die Aufnahme und gibt sofort einen Startton aus.
+Die Diktiertaste (Voreinstellung Strg+Umschalt) halten startet die Aufnahme und gibt sofort einen Startton aus.
 Loslassen beendet die Aufnahme, danach erkennt der gewählte Motor den Text.
 Der Text wird im fokussierten Feld eingefügt, bei Terminalfenstern mit der passenden Tastenkombination.
 Ein einzelner tieferer Ton meldet das fertige Einfügen, bei einem Fehler ertönt der Fehlerton.
@@ -270,3 +281,23 @@ prüft das fertige Paket. Beim Start prüft `kern/paketstart.py` Modell und Prü
 das Modell; jeder Startschritt hat eine Frist, insgesamt 60 s (`kern/startschritte.py`), bei
 Fehlern gibt es eine Klartext-Ansage. Paketgröße geschätzt: rund 0,9 bis 1,2 GB entpackt;
 der Ablauf warnt ab 1,5 GB und bricht ab 2 GB ab (Grenze eingebetteter MSI-Archive).
+
+
+### Linux-Paket (ab 0.6.2, UNGETESTET mit Orca und echter Tastatur)
+
+Bau: `.github/workflows/diktator-linux-paket.yml` (nur von Hand, ubuntu-22.04) oder lokal im
+Container (siehe Bericht). PyInstaller (onedir, `diktator-linux.spec`, Listen in
+`tools/linux_bau.py`) packt `Diktator`; `linux_bau.py` kopiert oder lädt Whisper small in fester
+Revision (Größe und SHA-256), baut mit `dpkg-deb` das `.deb` (Installation nach `/opt/diktator`,
+Befehle in `/usr/bin`, Menüeinträge, kein Autostart) und das `.tar.gz` mit `installieren.sh`
+(ohne Root, nach `~/.local`). `linux_bau.py trockenlauf` prüft ohne Bau, dass alles benannt ist;
+`Diktator --trockenlauf` prüft das fertige Paket (Bibliotheken, Dateien, Modell, Systemprogramme).
+Das gepackte Programm startet wie unter Windows als ein Prozess mit Fäden
+(`steuern/einprozess.py:linux_starten`) mit Taste (XInput2), Ton (`pw-play`) und Einfügen
+(`xclip`, `xdotool`); die Prozesskette des Quelltextbetriebs (`tools/diktator_start.sh`) bleibt
+unverändert. Beim Start prüft `kern/linux_pruefung.py` die Systemprogramme und sagt Fehlendes
+mit Installationsbefehl an; Ansagen laufen über `plattform/ansage.py:linux_sprechen`.
+Einstellungen des gepackten Programms liegen in `~/.config/diktator/einstellungen.json`.
+Unterprozesse bekommen die Umgebung ohne die Bibliothekspfade des Starters
+(`plattform/linux_umgebung.py`). Starten Quelltext-Kette und Paket zugleich, gäbe es doppelte
+Tastenüberwachung: nie beide gleichzeitig laufen lassen.

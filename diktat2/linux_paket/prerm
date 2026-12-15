@@ -1,0 +1,10 @@
+#!/bin/sh
+# Vor dem Entfernen: nur ein Hinweis, wenn Diktator noch läuft. Es werden keine Prozesse beendet.
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "upgrade" ]; then
+    if command -v pgrep >/dev/null 2>&1 && pgrep -x Diktator >/dev/null 2>&1; then
+        echo "Hinweis: Diktator läuft noch. Bitte mit dem Starter Diktator aus beenden;" >&2
+        echo "bis zum nächsten Start gilt noch die alte Fassung." >&2
+    fi
+fi
+exit 0

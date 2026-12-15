@@ -1,0 +1,8 @@
+# Linux-Paket (PyInstaller), Python 3.12, 64 Bit. Feste Versionen der direkten Abhängigkeiten.
+# PySide6-Essentials reicht (QtCore, QtGui, QtWidgets) und ist kleiner als PySide6.
+# Mitgezogene Abhängigkeiten (ctranslate2, onnxruntime, av, tokenizers, huggingface_hub)
+# sind nicht festgelegt.
+faster-whisper==1.2.1
+numpy==2.5.0
+PySide6-Essentials==6.11.1
+python-xlib==0.33

@@ -1,0 +1,88 @@
+name: Diktator Linux-Paket (deb und tar.gz)
+
+# Baut das selbstenthaltende Linux-Programm (PyInstaller onedir) mit Whisper small in fester
+# Revision, daraus ein .deb und ein .tar.gz mit Installationsskript, und prüft beides.
+# Nur von Hand startbar. UNGETESTET mit Orca und echter Tastatur. Es wird nichts veröffentlicht.
+# ubuntu-22.04 als Baugrundlage: glibc 2.35 ist dann die Mindestversion des Pakets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  bau:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            diktat2/requirements-linux.txt
+            diktat2/requirements-bau.txt
+
+      - name: Version lesen
+        run: |
+          version=$(python -c "import sys; sys.path.insert(0, 'diktat2'); from steuern import VERSION; print(VERSION)")
+          test -n "$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "NAME=Diktator-Linux-$version" >> "$GITHUB_ENV"
+          echo "DIKTAT2_LOG_DATEI=$RUNNER_TEMP/diktat2.log" >> "$GITHUB_ENV"
+
+      - name: Systempakete (nur zum Bauen und Prüfen)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xclip xdotool pipewire-bin shellcheck desktop-file-utils binutils
+
+      - name: Abhängigkeiten
+        run: python -m pip install -r diktat2/requirements-linux.txt -r diktat2/requirements-bau.txt
+
+      - name: Trockenlauf der Bauvorgaben und neue Tests
+        working-directory: diktat2
+        run: |
+          python tools/linux_bau.py trockenlauf
+          python -m pytest -q -p no:cacheprovider tests/test_linux_bau.py tests/test_linux_paket_start.py tests/test_paketpruefung.py tests/test_startschritte.py
+
+      - name: Whisper small in fester Revision laden und prüfen
+        run: |
+          python diktat2/tools/linux_bau.py modell-holen build/modelle
+          cat build/modelle/PRUEFSUMMEN.txt
+
+      - name: Programm packen (PyInstaller)
+        working-directory: diktat2
+        run: pyinstaller diktator-linux.spec --noconfirm --distpath ../build/dist --workpath ../build/work
+
+      - name: Modell ins Paket legen und Paket prüfen
+        run: |
+          cp -a build/modelle build/dist/Diktator/modelle
+          python diktat2/tools/linux_bau.py dokumente build/dist/Diktator
+          python diktat2/tools/linux_bau.py paket-pruefen build/dist/Diktator
+
+      - name: Trockenlauf des Programms (entpackt)
+        run: |
+          build/dist/Diktator/Diktator --trockenlauf
+          build/dist/Diktator/Diktator --version | grep "$VERSION"
+
+      - name: deb und tar.gz bauen, Prüfsummen schreiben
+        run: |
+          mkdir -p out
+          python diktat2/tools/linux_bau.py deb build/dist/Diktator "out/$NAME.deb" --version "$VERSION"
+          python diktat2/tools/linux_bau.py tar build/dist/Diktator "out/$NAME.tar.gz" --version "$VERSION"
+          python diktat2/tools/linux_bau.py summen "out/$NAME.deb" "out/$NAME.tar.gz"
+          python diktat2/tools/linux_bau.py deb-pruefen "out/$NAME.deb"
+          ls -l out
+          cat out/*.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: out/*
+          if-no-files-found: error

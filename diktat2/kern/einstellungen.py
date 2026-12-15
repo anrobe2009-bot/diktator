@@ -9,6 +9,7 @@ import tempfile
 
 import plattform
 from plattform import pfade
+from kern import tastenbelegung
 
 logger = logging.getLogger("diktat2.einstellungen")
 DATEI = pfade.einstellungen_datei(Path(__file__).resolve().parents[1] / "einstellungen.json")
@@ -37,6 +38,7 @@ class Einstellungen:
     fuellwoerter_zusaetzlich: str = ""
     motor_ansagen: bool = False
     ton_ausgang: str = ""   # Gerätename nur für die Töne; leer = wie das System
+    diktiertaste: str = tastenbelegung.STANDARD_WERT   # globale Diktiertaste, siehe tastenbelegung
 
 
 STANDARD = Einstellungen()
@@ -89,12 +91,19 @@ def _pruefen(daten):
     if not isinstance(ausgang, str) or (ausgang and not AUSGANG_MUSTER.fullmatch(ausgang)):
         logger.warning("Ungültiger Ausgang für die Töne. Standardwert wird verwendet.")
         ausgang = STANDARD.ton_ausgang
+    taste = daten.get("diktiertaste", STANDARD.diktiertaste)
+    belegung, meldung = tastenbelegung.pruefen(taste)
+    if belegung is None:
+        logger.warning("Ungültige Diktiertaste (%s). Voreinstellung wird verwendet.", meldung)
+        taste = STANDARD.diktiertaste
+    else:
+        taste = belegung.wert
     return Einstellungen(wahl("motor", ("lokal", "openai")),
                          wahl("modell", LOKALE_MODELLE + ALTE_MODELLE),
                          wahl("openai_modell", OPENAI_MODELLE),
                          wahl("stil", STILE), laut,
                          erkennung,
-                         fuellwoerter_aktiv, zusaetzlich, ansagen, ausgang)
+                         fuellwoerter_aktiv, zusaetzlich, ansagen, ausgang, taste)
 
 
 # Eine Wahl für die Oberfläche. In motor.erkennen entscheidet "erkennung": "openrouter"

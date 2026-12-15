@@ -1,4 +1,4 @@
-"""Zustandsmaschine für Strg+Umschalt, ohne Systemzugriff.
+"""Zustandsmaschine für die Diktiertaste (Voreinstellung Strg+Umschalt), ohne Systemzugriff.
 
 Die Zeit kommt über eine Uhr (Aufruf ohne Argumente, Sekunden als Zahl); Tests
 tauschen sie aus. Die Maschine kennt nur Tastenarten, keine Tastennamen.
@@ -63,8 +63,10 @@ def haengen_pruefen():
 class Tastenmaschine:
     """Meldet START, STOPP und UMSCHALTEN aus Tastenereignissen."""
 
-    def __init__(self, uhr, halten_ab=HALTEN_AB, fenster=DOPPELTIPP_FENSTER):
+    def __init__(self, uhr, halten_ab=HALTEN_AB, fenster=DOPPELTIPP_FENSTER,
+                 kombination=(STRG, UMSCHALT)):
         global _letzte
+        self._kombination = tuple(kombination)    # Arten, die zugleich gehalten sein müssen
         self._uhr = uhr
         self._halten_ab = halten_ab
         self._fenster = fenster
@@ -79,8 +81,8 @@ class Tastenmaschine:
     def beschreibung(self):
         """Zustandsname und Anzahl gehaltener Tasten je Art, ohne Tastennamen."""
         anzahl = {art: sum(1 for eintrag in self._gedrueckt if eintrag[0] == art)
-                  for art in (STRG, UMSCHALT, ANDERE)}
-        kombination = anzahl[STRG] + anzahl[UMSCHALT]
+                  for art in (*self._kombination, ANDERE)}
+        kombination = sum(anzahl[art] for art in self._kombination)
         return (f"{_NAMEN[self._phase]}, gehaltene Tasten der Kombination {kombination}, "
                 f"andere Tasten {anzahl[ANDERE]}")
 
@@ -141,7 +143,7 @@ class Tastenmaschine:
         ereignisse = self.pruefen()
         self._regung = self._uhr()
         self._gewarnt = False
-        schluessel =(art, art if kennung is None else kennung)
+        schluessel = (art, art if kennung is None else kennung)
         if gedrueckt:
             if schluessel in self._gedrueckt:
                 return ereignisse
@@ -157,7 +159,7 @@ class Tastenmaschine:
         return any(eintrag[0] == art for eintrag in self._gedrueckt)
 
     def _fortschreiben(self, jetzt):
-        kombi = self._gibt(STRG) and self._gibt(UMSCHALT)
+        kombi = all(self._gibt(art) for art in self._kombination)
         andere = self._gibt(ANDERE)
         if self._phase == _LEER:
             if kombi and andere:

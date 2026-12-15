@@ -1,0 +1,12 @@
+#!/bin/sh
+# Nach dem Entfernen: Reste im Programmordner aufräumen. Das Benutzerverzeichnis bleibt unberührt.
+set -e
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    rmdir /opt/diktator 2>/dev/null || true
+fi
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    fi
+fi
+exit 0

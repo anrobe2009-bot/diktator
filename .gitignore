@@ -1,4 +1,5 @@
 __pycache__/
+/diktat2/einstellungen.json
 *.pyc
 .venv/
 venv/

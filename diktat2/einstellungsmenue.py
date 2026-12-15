@@ -16,7 +16,7 @@ import threading
 import plattform
 from plattform import autostart as autostart_modul
 from kern import ausgaenge, einstellungen, hilfe, openrouter, schluessel as schluesselablage
-from kern import letzter_motor, schluesselpruefung, ueber_text, vorleser
+from kern import letzter_motor, schluesselpruefung, tastenbelegung, ueber_text, vorleser
 try:
     from .steuern import STAND, VERSION, VERSION_TEXT
 except ImportError:     # gepacktes Windows-Paket: die Module liegen ohne Paket "diktat2" nebeneinander
@@ -224,6 +224,10 @@ def oeffnen():
     tabs.setAccessibleDescription("Mit den Pfeiltasten oder Strg+Tab die Kategorie wechseln.")
     tabs.tabBar().setAccessibleName("Einstellungskategorien")
     tabs.setDocumentMode(True)
+    # Keine Bildlaufknöpfe in der Reiterleiste (sie wären zusätzliche Tab-Halte): auf schmalen
+    # Fenstern werden die Reiter schmaler und kürzen den Text, die Namen bleiben vollständig.
+    tabs.setUsesScrollButtons(False)
+    tabs.setElideMode(QtCore.Qt.TextElideMode.ElideRight)
     layout.addWidget(tabs, 1)
     status = lesefeld(
         "Status", "Meldungen der Einstellungen. Mit den Pfeiltasten lesen, Tab geht weiter.", 2)
@@ -566,6 +570,7 @@ def oeffnen():
             "zusaetzlich": eigene_fuellwoerter.text().strip(),
             "dauer": dauer_ansage.isChecked(), "ton": ton.currentData(),
             "ausgang": ausgang.currentData(),
+            "diktiertaste": tastenfeld.currentData(),
             **({"autostart": autostart_feld.isChecked(),
                 "mikrofon": mikrofon_feld.currentData()} if autostart_feld else {}),
         }
@@ -614,6 +619,146 @@ def oeffnen():
 
     uebernehmen = [EingabeUebernimmt(ton, ton_uebernehmen),
                    EingabeUebernimmt(ausgang, ausgang_uebernehmen)]
+
+    # ---- Reiter Diktiertaste ----
+    # Alle Buchstaben für Alt-Kürzel sind vergeben; frei blieb nur x, daher der Zusatz im Reitertext.
+    tasteseite = seite("Taste (&x)", "Diktiertaste",
+                       "Mit welcher Taste Sie das Diktieren starten und beenden.")
+    tasten_reiter = tabs.count() - 1
+    tabs.tabBar().setAccessibleTabName(tasten_reiter, "Taste")      # der Screenreader hört nur „Taste“
+    tabs.widget(tasten_reiter).setAccessibleName("Taste")
+    aktuelle_taste = tastenbelegung.pruefen(auswahl.diktiertaste)[0] or tastenbelegung.standard()
+    tastenfeld = auswahlfeld(
+        tasteseite, "Diktiertaste", [(w, n) for w, n, _b in tastenbelegung.VORSCHLAEGE],
+        aktuelle_taste.wert,
+        "Auswahlliste mit den Pfeiltasten. Speichern übernimmt die Wahl, sie gilt nach einem "
+        "Neustart des Diktators. Die Taste wird nicht abgefangen, sie geht auch an das aktive "
+        "Programm.")
+    eigene_taste = {"wert": None}
+
+    def taste_in_liste(belegung):
+        """Wählt die Belegung in der Liste; eine eigene Belegung steht als letzter Eintrag."""
+        if tastenfeld.findData(belegung.wert) < 0:
+            alt = tastenfeld.findData(eigene_taste["wert"]) if eigene_taste["wert"] else -1
+            if alt >= 0:
+                tastenfeld.removeItem(alt)
+            tastenfeld.addItem(f"Eigene Belegung: {belegung.anzeige}", belegung.wert)
+            eigene_taste["wert"] = belegung.wert
+        tastenfeld.setCurrentIndex(tastenfeld.findData(belegung.wert))
+
+    taste_in_liste(aktuelle_taste)
+    aufnehmen_knopf = knopf(
+        "Taste &jetzt aufnehmen",
+        "Drücken Sie danach die gewünschte Tastenkombination, sie wird in die Liste übernommen. "
+        "Escape bricht ab. Das Ergebnis steht im Feld Status.")
+    knopfzeile(tasteseite, aufnehmen_knopf)
+    hinweis(tasteseite,
+            "Die Liste nennt Belegungen, die unter Windows und Linux gleich erkannt werden. "
+            "Die neue Taste gilt nach Speichern und einem Neustart des Diktators. "
+            "Nicht möglich sind Einfügen, Feststelltaste, der Num-Block, Tab, Eingabe, Escape, "
+            "einzelne Buchstaben, Ziffern oder Satzzeichen, die Windows-Taste und die Leertaste "
+            "allein. Zur Aufnahme: Escape bricht ab, ein anderes Element mit Tab oder Maus "
+            "beendet sie auch, nach 15 Sekunden endet sie von selbst.")
+    aufnahme = {"aktiv": False, "mods": set(), "hoechst": set(), "rechts": False}
+    aufnahme_zeit = QtCore.QTimer(dialog)
+    aufnahme_zeit.setSingleShot(True)
+    aufnahme_zeit.setInterval(15000)
+    Qt_ = QtCore.Qt.Key
+    MODIFIKATOR_TASTEN = {Qt_.Key_Control: "strg", Qt_.Key_Shift: "umschalt", Qt_.Key_Alt: "alt"}
+    RECHTS_STRG = (0xA3, 0xFFE4)      # Windows-VK_RCONTROL, X11-Keysym Control_R
+
+    def qt_taste_name(ereignis):
+        """Neutraler Name der Haupttaste eines Qt-Tastenereignisses (siehe tastenbelegung)."""
+        taste = ereignis.key()
+        feste = {Qt_.Key_Escape: "esc", Qt_.Key_Tab: "tab", Qt_.Key_Backtab: "tab",
+                 Qt_.Key_Return: "enter", Qt_.Key_Enter: "enter", Qt_.Key_Insert: "einfuegen",
+                 Qt_.Key_CapsLock: "feststell", Qt_.Key_NumLock: "numblock",
+                 Qt_.Key_Meta: "windows", Qt_.Key_Space: "leertaste"}
+        if taste in feste:
+            return feste[taste]
+        if ereignis.modifiers() & QtCore.Qt.KeyboardModifier.KeypadModifier:
+            return "numblock"
+        if Qt_.Key_A <= taste <= Qt_.Key_Z:
+            return chr(int(taste)).lower()
+        if Qt_.Key_0 <= taste <= Qt_.Key_9:
+            return chr(int(taste))
+        if Qt_.Key_F1 <= taste <= Qt_.Key_F12:
+            return f"f{int(taste) - int(Qt_.Key_F1) + 1}"
+        if 0x20 < int(taste) < 0x7F or ereignis.text().strip():
+            return "satzzeichen"
+        return "unbekannt"
+
+    def aufnahme_ende(text=None, fokus=False):
+        aufnahme.update(aktiv=False, mods=set(), hoechst=set(), rechts=False)
+        aufnahme_zeit.stop()
+        aufnehmen_knopf.setProperty("tastenAufnahme", False)
+        aufnehmen_knopf.setText("Taste &jetzt aufnehmen")
+        if text:
+            meldung(text, fokus=fokus)
+
+    def aufnahme_ergebnis(mods, haupt):
+        if mods == {"strg"} and aufnahme["rechts"] and haupt is None:
+            mods = {tastenbelegung.STRG_RECHTS}
+        belegung, grund = tastenbelegung.aus_teilen(mods, haupt)
+        if belegung is None:
+            logger.info("Diktiertaste aufgenommen, aber abgelehnt.")
+            aufnahme_ende(f"Diese Taste geht nicht. {grund} Die bisherige Wahl bleibt.", fokus=True)
+            return
+        taste_in_liste(belegung)
+        logger.info("Diktiertaste aufgenommen: %s.", belegung.wert)
+        aufnahme_ende(f"Taste aufgenommen: {belegung.anzeige}. Speichern übernimmt sie, "
+                      "danach den Diktator neu starten.", fokus=True)
+
+    def aufnahme_starten():
+        aufnahme.update(aktiv=True, mods=set(), hoechst=set(), rechts=False)
+        aufnehmen_knopf.setProperty("tastenAufnahme", True)
+        aufnehmen_knopf.setText("Aufnahme läuft, Escape bricht ab")
+        aufnahme_zeit.start()
+        meldung("Aufnahme läuft. Drücken Sie jetzt die gewünschte Tastenkombination. "
+                "Escape bricht ab.")
+
+    class TasteAufnehmen(QtCore.QObject):
+        """Fängt, solange die Aufnahme läuft, alle Tasten des Knopfes; Escape oder Fokuswechsel enden sie."""
+
+        def eventFilter(self, objekt, ereignis):
+            if not aufnahme["aktiv"]:
+                return False
+            art = ereignis.type()
+            if art == QtCore.QEvent.Type.FocusOut:
+                aufnahme_ende("Aufnahme abgebrochen, der Fokus hat den Knopf verlassen.")
+                return False
+            if art == QtCore.QEvent.Type.ShortcutOverride:
+                ereignis.accept()          # Alt+Buchstabe, F1 und Co. sollen hier ankommen
+                return True
+            if art not in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.KeyRelease):
+                return False
+            if ereignis.isAutoRepeat():
+                return True
+            taste = ereignis.key()
+            gedrueckt = art == QtCore.QEvent.Type.KeyPress
+            if taste in MODIFIKATOR_TASTEN:
+                name = MODIFIKATOR_TASTEN[taste]
+                if gedrueckt:
+                    aufnahme["mods"].add(name)
+                    aufnahme["hoechst"].add(name)
+                    if name == "strg" and ereignis.nativeVirtualKey() in RECHTS_STRG:
+                        aufnahme["rechts"] = True
+                elif aufnahme["hoechst"]:
+                    aufnahme_ergebnis(set(aufnahme["hoechst"]), None)
+                return True
+            if not gedrueckt:
+                return True
+            if taste == Qt_.Key_Escape:
+                aufnahme_ende("Aufnahme abgebrochen. Die bisherige Wahl bleibt.", fokus=True)
+                return True
+            aufnahme_ergebnis(set(aufnahme["hoechst"]), qt_taste_name(ereignis))
+            return True
+
+    aufnahme_filter = TasteAufnehmen(dialog)
+    aufnehmen_knopf.installEventFilter(aufnahme_filter)
+    aufnehmen_knopf.clicked.connect(aufnahme_starten)
+    aufnahme_zeit.timeout.connect(lambda: aufnahme["aktiv"] and aufnahme_ende(
+        "Aufnahme beendet, es wurde keine Taste gedrückt.", fokus=True))
 
     # ---- Reiter Über ----
     ueber_seite = seite("&Über", "Über den Diktator", "Version, Bedienung und Datenschutz.",
@@ -692,7 +837,7 @@ def oeffnen():
                 auswahl.stil, einstellungen.TONSTUFEN[ton.currentData()],
                 auswahl.erkennung, fuellwoerter.isChecked(),
                 eigene_fuellwoerter.text().strip(), dauer_ansage.isChecked(),
-                ausgang.currentData()),
+                ausgang.currentData(), tastenfeld.currentData()),
                 erkennungsfeld.currentData()))
             if autostart_feld is not None:
                 einstellungen.zusatz_speichern("mikrofon", mikrofon_feld.currentData())
@@ -708,15 +853,19 @@ def oeffnen():
         return True
 
     def normal_speichern():
+        vorher = stand["werte"].get("diktiertaste")
         if speichern():
-            meldung(f"Einstellungen gespeichert. {schluessel_status.text()}.", fokus=True)
+            neu_taste = ("" if stand["werte"].get("diktiertaste") == vorher else
+                         " Die neue Diktiertaste gilt nach einem Neustart des Diktators.")
+            meldung(f"Einstellungen gespeichert. {schluessel_status.text()}.{neu_taste}",
+                    fokus=True)
 
     def starten():
         if not speichern():
             return
         wurzel = Path(__file__).resolve().parents[1]
         prozess = QtCore.QProcess()
-        if plattform.ist_windows():
+        if plattform.ist_windows() or plattform.ist_gepackt():    # gepacktes Programm: kein Skriptordner
             befehl = plattform.programm_befehl("starten")
             prozess.setProgram(befehl[0])
             prozess.setArguments(befehl[1:])
@@ -777,7 +926,7 @@ def oeffnen():
 
     def beenden_ausfuehren():
         prozess = QtCore.QProcess(dialog)
-        if plattform.ist_windows():
+        if plattform.ist_windows() or plattform.ist_gepackt():
             befehl = plattform.programm_befehl("aus")
             prozess.setProgram(befehl[0])
             prozess.setArguments(befehl[1:])
@@ -867,6 +1016,27 @@ def oeffnen():
     hilfe_taste.setContext(QtCore.Qt.ShortcutContext.WindowShortcut)
     hilfe_taste.activated.connect(hilfe_zeigen)
 
+    class EingabeLoestKnopfAus(QtCore.QObject):
+        """Eingabetaste (auch im Zahlenblock) löst einen fokussierten Knopf aus.
+
+        Die Knöpfe sind nicht autoDefault, damit Enter in einem Textfeld keinen Knopf drückt;
+        Qt löst dann mit Enter nichts aus, nur mit der Leertaste.
+        """
+
+        def eventFilter(self, objekt, ereignis):
+            if (ereignis.type() == QtCore.QEvent.Type.KeyPress
+                    and ereignis.key() in (QtCore.Qt.Key.Key_Return, QtCore.Qt.Key.Key_Enter)
+                    and isinstance(objekt, QtWidgets.QPushButton)
+                    and not objekt.property("tastenAufnahme")     # die Aufnahme fängt Enter selbst
+                    and objekt.isEnabled() and not ereignis.isAutoRepeat()):
+                objekt.click()
+                return True
+            return False
+
+    knopf_filter = EingabeLoestKnopfAus(dialog)
+    for schalter in dialog.findChildren(QtWidgets.QPushButton):
+        schalter.installEventFilter(knopf_filter)
+
     # ---- Tab-Reihenfolge: ausdrücklich, von oben nach unten wie auf dem Bildschirm ----
     def reihenfolge(*elemente):
         for erstes, zweites in zip(elemente, elemente[1:]):
@@ -877,6 +1047,7 @@ def oeffnen():
         "Schlüssel": [eintrag, eintragen_knopf, testen_knopf, ersetzen_knopf, loeschen],
         "Füllwörter": [fuellwoerter, eigene_fuellwoerter],
         "Töne": [ton, ausgang],
+        "Taste": [tastenfeld, aufnehmen_knopf],
         **({"System": system_elemente} if system_elemente else {}),
         "Über": [ueber_feld, vorlesen_knopf, version_knopf],
     }

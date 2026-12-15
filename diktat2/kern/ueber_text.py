@@ -81,7 +81,8 @@ def abschnitte(version, stand=None):
             "Abbrechen.",
             "Das Fenster lässt sich vergrößern; dann wachsen Schrift und Abstände mit.",
             "Zum Diktieren halten Sie Strg und Umschalt. Zweimal kurz hintereinander "
-            "schaltet zwischen Aufnahme und Verarbeitung um.",
+            "schaltet zwischen Aufnahme und Verarbeitung um. Im Reiter Diktiertaste wählen "
+            "Sie eine andere Taste; sie gilt nach einem Neustart des Diktators.",
             "Das Feld Aktueller Motor ganz oben zeigt, ob zuletzt mit KI oder lokal geschrieben "
             "wurde, als Wort, Symbol und Farbe. "
             "Der Knopf Motor ansagen liest es vor. Der Schalter Motor bei jedem Diktat "

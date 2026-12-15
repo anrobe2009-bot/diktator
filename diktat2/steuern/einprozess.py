@@ -235,7 +235,9 @@ def laufzeit(ordner=None):
 class Einprozess:
     def __init__(self, quelle_fabrik, ton_fabrik, ansage, ordner=None, einzelstart=None,
                  popen=None, terminal=None, uhr=time.monotonic, weichen=None, vorstart=None,
-                 bereit_melden=None):
+                 bereit_melden=None, belegung=None):
+        from kern import tastenbelegung
+        self.belegung = belegung or tastenbelegung.standard()   # die Diktiertaste
         self.quelle_fabrik, self.ton_fabrik, self.ansage = quelle_fabrik, ton_fabrik, ansage
         self.ordner = laufzeit(ordner)
         self.einzelstart = einzelstart or Einzelstart()
@@ -317,7 +319,8 @@ class Einprozess:
 
             def tasten():
                 try:
-                    taste_laufen(quelle, Tastenmaschine(self.uhr), self.uhr, eingabe.zeile_senden)
+                    taste_laufen(quelle, Tastenmaschine(self.uhr, kombination=self.belegung.kombination),
+                                 self.uhr, eingabe.zeile_senden)
                 except QuelleFehler as fehler:
                     self._hoerbar_fehler(str(fehler), ton_zeilen)
                     self.ergebnis = KEIN_HAKEN
@@ -368,14 +371,58 @@ class Einprozess:
         except OSError:
             logger.warning("Erststart-Marke nicht schreibbar")
         if self.bereit_melden is not None:
-            self.bereit_melden(BEREIT_ERST if erst else BEREIT_KURZ)
+            self.bereit_melden(self.belegung.ansage() if erst else BEREIT_KURZ)
 
     def _arbeitsordner(self):
         return tempfile.TemporaryDirectory(prefix=".diktator-steuern-", dir=self.ordner)
 
 
+def linux_ton_fabrik(melden, umgebung=None, suche=None):
+    """Tonausgabe der Linux-Fassung im Einprozess-Betrieb (pw-play oder paplay, wie `ton.lauf`)."""
+    import shutil
+    from ton.lauf import _AusgangLeser
+    from ton.klang import ausklang_aktiv
+    from ton.wiedergabe import WachStrom, werkzeug_suchen
+    umgebung = os.environ if umgebung is None else umgebung
+    werkzeug = werkzeug_suchen(suche or shutil.which)
+    if werkzeug is None:
+        raise OSError("Kein Wiedergabewerkzeug (pw-play oder paplay) gefunden")
+    leser = _AusgangLeser()
+    return WachStrom(werkzeug, subprocess.Popen, melden, wach=umgebung.get("DIKTAT2_TON_WACH") != "0",
+                     rauschen=umgebung.get("DIKTAT2_TON_RAUSCHEN") != "0",
+                     nachlauf=ausklang_aktiv(umgebung), ziel=leser(), ziel_lesen=leser)
+
+
+def linux_starten():
+    """Einstieg `Diktator starten` im gepackten Linux-Paket: ein Prozess mit Fäden.
+
+    Die Prozesskette des Quelltextbetriebs braucht `python -m diktat2.taste` und gleichartige
+    Aufrufe; im gepackten Programm gibt es keinen Python-Aufruf. Darum laufen Taste, Steuerung,
+    Kern und Ton wie unter Windows als Fäden, mit den Linux-Teilen (XInput2, pw-play, xclip).
+    """
+    from kern import paketstart, tastenbelegung
+    from plattform import linux_umgebung
+    from plattform.einzelstart import DateiEinzelstart
+    from taste.quelle import XInputQuelle
+
+    linux_umgebung.installieren()
+    belegung = tastenbelegung.aus_einstellungen()
+    pfad = pfade.laufzeit_ordner() / "einzelstart.sperre"
+
+    def melden(text):
+        print(f"Fehler: {text}", file=sys.stderr, flush=True)
+
+    prozess = Einprozess(lambda: XInputQuelle(belegung), lambda: linux_ton_fabrik(melden),
+                         ansage_modul.linux_sprechen,
+                         einzelstart=DateiEinzelstart(pfad), vorstart=paketstart.linux_vorstart,
+                         bereit_melden=ansage_modul.linux_sprechen, belegung=belegung)
+    return prozess.laufen()
+
+
 def starten():
-    """Einstieg `python -m diktat2 starten`: alle echten Windows-Teile einsetzen."""
+    """Einstieg `python -m diktat2 starten`: unter Linux die Fäden-Fassung, sonst Windows."""
+    if not plattform.ist_windows():
+        return linux_starten()
     from steuern import fenster_windows
     from taste.quelle_windows import WindowsQuelle
     from ton.wiedergabe_windows import WindowsTon
@@ -383,19 +430,26 @@ def starten():
     def melden(text):
         print(f"Fehler: {text}", file=sys.stderr, flush=True)
 
-    from kern import paketstart
+    from kern import paketstart, tastenbelegung
 
-    prozess = Einprozess(WindowsQuelle, lambda: WindowsTon(melden), ansage_modul.sprechen,
+    belegung = tastenbelegung.aus_einstellungen()
+    prozess = Einprozess(lambda: WindowsQuelle(belegung=belegung), lambda: WindowsTon(melden),
+                         ansage_modul.sprechen,
                          terminal=fenster_windows.ist_terminal, vorstart=paketstart.vorstart,
-                         bereit_melden=ansage_modul.sprechen)
+                         bereit_melden=ansage_modul.sprechen, belegung=belegung)
     return prozess.laufen()
 
 
 def aus(ordner=None, einzelstart=None, ansage=None, beenden=os.kill, warten=time.sleep,
         frist=AUS_FRIST):
     """Einstieg `python -m diktat2 aus`: laufenden Diktator bitten, sich zu beenden."""
-    ansage = ansage or ansage_modul.sprechen
-    einzelstart = einzelstart or Einzelstart()
+    if plattform.ist_windows():
+        ansage = ansage or ansage_modul.sprechen
+        einzelstart = einzelstart or Einzelstart()
+    else:
+        from plattform.einzelstart import DateiEinzelstart
+        ansage = ansage or ansage_modul.linux_sprechen
+        einzelstart = einzelstart or DateiEinzelstart(pfade.laufzeit_ordner() / "einzelstart.sperre")
     ordner = laufzeit(ordner)
     if einzelstart.belegen():
         einzelstart.freigeben()

@@ -17,6 +17,11 @@ def ist_windows():
     return sys.platform == "win32"
 
 
+def ist_gepackt():
+    """Wahr im PyInstaller-Paket (Windows und Linux); der Quelltextbetrieb bleibt unverändert."""
+    return bool(getattr(sys, "frozen", False))
+
+
 def name():
     return "windows" if ist_windows() else "linux"
 

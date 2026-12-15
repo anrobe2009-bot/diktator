@@ -95,7 +95,8 @@ class TabReihenfolgeTest(FensterBasis):
                 "Schlüssel löschen"],
             2: ["Füllwörter entfernen", "Zusätzliche Füllwörter"],
             3: ["Tonlautstärke", "Tonausgabe"],
-            4: ["Über den Diktator", "Über vorlesen", "Version ansagen"],
+            4: ["Diktiertaste", "Taste jetzt aufnehmen"],
+            5: ["Über den Diktator", "Über vorlesen", "Version ansagen"],
         }
 
         def pruefen(dialog):
@@ -150,7 +151,7 @@ class TabReihenfolgeTest(FensterBasis):
             self.assertEqual(tabs.tabBar().accessibleName(), "Einstellungskategorien")
             self.assertIn("Einstellungen", dialog.windowTitle())
             self.assertEqual([tabs.tabText(i).replace("&", "") for i in range(tabs.count())],
-                             ["Motor", "Schlüssel", "Füllwörter", "Töne", "Über"])
+                             ["Motor", "Schlüssel", "Füllwörter", "Töne", "Taste (x)", "Über"])
             return 0
 
         self.fenster(pruefen)
@@ -599,7 +600,7 @@ class AufbauTest(FensterBasis):
                                      and w.parentWidget().inherits("QComboBoxPrivateContainer"))]
                 self.assertLessEqual(len(elemente), 6, name)      # wenige Elemente je Reiter
                 self.assertLessEqual(len(name), 12, name)         # kurze Namen
-            self.assertEqual(namen, ["Motor", "Schlüssel", "Füllwörter", "Töne", "Über"])
+            self.assertEqual(namen, ["Motor", "Schlüssel", "Füllwörter", "Töne", "Taste (x)", "Über"])
             return 0
 
         self.fenster(pruefen)

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Diktator
+GenericName=Sprache zu Text
+Comment=Diktator starten: Strg und Umschalt halten und sprechen
+Exec=diktator
+Icon=diktator
+Terminal=false
+Categories=Utility;Accessibility;
+Keywords=Diktat;Sprache;Spracherkennung;Whisper;
+StartupNotify=false

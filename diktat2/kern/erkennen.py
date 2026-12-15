@@ -17,6 +17,7 @@ import wave
 from pathlib import Path
 
 from kern import paketpruefung
+from kern.einstellungen import STANDARD
 from kern.protokoll import protokoll_einrichten
 from plattform import pfade
 
@@ -121,6 +122,8 @@ def einstellungen_laden(pfad=None):
         if not isinstance(einstellungen, dict):
             raise ValueError("Objekt erwartet")
     except (OSError, ValueError) as fehler:
+        if pfad is None and isinstance(fehler, FileNotFoundError):
+            return STANDARD.modell
         logger.error("Einstellungen nicht lesbar (%s)", type(fehler).__name__)
         raise EinstellungsFehler("Die Einstellungen sind nicht lesbar.") from None
     return modell_pruefen(einstellungen.get("modell", MODELLNAME))

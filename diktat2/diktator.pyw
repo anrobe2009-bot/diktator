@@ -1,4 +1,4 @@
-"""Windows-Einstieg ohne Konsolenfenster (Doppelklick, Autostart, PyInstaller).
+"""Einstieg des gepackten Programms ohne Konsolenfenster (Windows und Linux, PyInstaller).
 
 Ohne Argument startet der Diktator; `einstellungen` und `aus` öffnen das Fenster
 beziehungsweise beenden den laufenden Diktator.
@@ -15,16 +15,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parent.parent))
 
 
+def _linux_gepackt():
+    return sys.platform.startswith("linux") and bool(getattr(sys, "frozen", False))
+
+
+def _sprechen(text):
+    from plattform import ansage
+    return (ansage.linux_sprechen if _linux_gepackt() else ansage.sprechen)(text)
+
+
 def _nicht_ladbar_ansagen():
     """Ohne Fenster und Konsole muss ein Blinder den Fehler hören, nie stilles Scheitern."""
     try:
-        from plattform import ansage
-        ansage.sprechen("Diktator lässt sich nicht starten. Bitte Diktator neu installieren.")
+        _sprechen("Diktator lässt sich nicht starten. Bitte Diktator neu installieren.")
     except Exception:
         logger.exception("Auch die Ansage ist nicht möglich")
 
 
 def haupt():
+    if sys.platform.startswith("linux"):
+        from plattform import linux_umgebung     # vor allen anderen Modulen (Popen-Vorgabewerte)
+        linux_umgebung.installieren()
     try:
         from kern.befehl import haupt as kern_haupt
     except ImportError:
@@ -42,9 +53,9 @@ def _hilfsbefehl(argumente):
     ausgabe = argumente[argumente.index("--ausgabe") + 1] if "--ausgabe" in argumente[1:] else None
     if argumente[0] == "installiert":
         # Ansage nach der Installation (MSI): ohne Bildschirm muss man hören, wie man startet.
-        from plattform import ansage
-        ansage.sprechen("Diktator ist installiert. Zum Starten im Startmenü Diktator wählen. "
-                        "Danach mit Strg und Umschalt halten und sprechen.")
+        ort = "im Anwendungsmenü" if _linux_gepackt() else "im Startmenü"
+        _sprechen(f"Diktator ist installiert. Zum Starten {ort} Diktator wählen. "
+                  "Danach mit Strg und Umschalt halten und sprechen.")
         return 0
     from kern import trockenlauf
     if argumente[0] == "--version":

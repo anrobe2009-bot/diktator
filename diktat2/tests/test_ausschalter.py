@@ -464,12 +464,12 @@ class KnopfTest(unittest.TestCase):
 
 
 class VersionTextTest(unittest.TestCase):
-    def test_version_ist_0_6_1_und_im_changelog(self):
+    def test_version_ist_0_6_3_und_im_changelog(self):
         import steuern
-        self.assertEqual(steuern.VERSION, "0.6.1")
+        self.assertEqual(steuern.VERSION, "0.6.3")
         zeile = [z for z in (WURZEL / "CHANGELOG.md").read_text(encoding="utf-8").splitlines()
                  if z.startswith("- ")][0]
-        self.assertIn("0.6.1", zeile)
+        self.assertIn("0.6.3", zeile)
 
 
 if __name__ == "__main__":

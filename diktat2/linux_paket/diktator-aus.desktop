@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Diktator aus
+Comment=Diktator beenden
+Exec=diktator-aus
+Icon=diktator-aus
+Terminal=false
+Categories=Utility;Accessibility;
+StartupNotify=false
